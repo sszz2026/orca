@@ -8,6 +8,7 @@ import {
   listLastKnownRunningWslHomeDirs,
   readRunningWslHomeDirsUnlessStopped
 } from '../../wsl/discovery/wsl-home-unless-stopped'
+import { cachedWslTraeSessionsDirs } from '../../wsl/discovery/wsl-trae-home'
 import { filterPathsToRunningWslDistrosAsync } from '../../wsl/filesystem/wsl-running-path-filter'
 import type { AiVaultScanOptions } from '../session-scanner-types'
 import { getManagedDataAccountService } from '../../managed-data-accounts/service'
@@ -40,6 +41,7 @@ type LocalAiVaultScanRoots = Required<
     | 'antigravitySessionSlotsDirs'
     | 'orcaJournalDbPath'
     | 'folderWorkspacePathsById'
+    | 'wslTraeSessionsDirs'
   >
 
 /** Resolve fresh WSL roots for both listing and indexing; distros can start or stop between scans. */
@@ -89,6 +91,7 @@ export async function resolveLocalAiVaultScanRoots(options?: {
         join(homePath, 'sessions')
       ),
       wslHomeDirs: wsl.homes,
+      wslTraeSessionsDirs: cachedWslTraeSessionsDirs(wsl.homes),
       // Scanner workers have no account router; supply profile roots from this process.
       claudeProfileProjectsDirs: claudeProfileHistoryDirs('projects'),
       opencodeAccountDataDirs: managedOpenCodeAccountDataDirs(),

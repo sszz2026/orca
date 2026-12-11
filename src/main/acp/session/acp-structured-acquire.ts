@@ -213,6 +213,7 @@ export async function acquireAcpStructuredSession(input: {
       attaching,
       now,
       onChildNotification: () => session?.turns?.syncQueueBoundary(),
+      historyProjection: spec.dialect.historyProjection,
       onReplayOverflow: () =>
         logger.warn(`${agentName} chat did not catch up on turns made outside it`, {
           scope: 'acp-history-catch-up',
@@ -300,12 +301,8 @@ export async function acquireAcpStructuredSession(input: {
   }
   session = child
   childState.assertAcpStartingSession(child, input.abandoned)
-  const launchAccount = acpLaunchAccountProof(
-    spawnedLaunch,
-    connection.kept,
-    relayed?.keptAccountKey
-  )
-  const acquisition = { process, acquisitionGeneration: generation, launchAccount }
+  const account = acpLaunchAccountProof(spawnedLaunch, connection.kept, relayed?.keptAccountKey)
+  const acquisition = { process, acquisitionGeneration: generation, launchAccount: account }
   return {
     acquisition: { ...acquisition, ...restartKeptAccount(acquire, relayed) },
     session: child

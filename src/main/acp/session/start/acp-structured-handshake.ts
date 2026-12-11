@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: reopen, replacement and catch-up ordering live in one handshake. */
 import { withStructuredHistoryInvocation } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-history-invocation'
 import { retryAcpRequest } from '../../protocol/acp-request-retry'
 import { observeAcpForkSupport } from '../../capabilities/acp-fork-support'
@@ -33,6 +34,7 @@ import { notifyAcpAuthObserved } from '../../launch/acp-launch-invocation'
 import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
 import type { AcpStructuredOptions } from '../../options/acp-structured-options'
 import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts'
+import { acpAcceptedSystemPrompt } from '../../launch/acp-instruction-acceptance'
 import { acpSessionOpenFields } from '../../launch/acp-session-meta'
 import { withAcpSessionOpen } from '../../launch/acp-instructions'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
@@ -102,6 +104,7 @@ export async function initializeAcpStructuredSession(
       `${agentName}${version ? ` ${version}` : ''} cannot take this chat's standing instructions, so it did not start`
     )
   }
+  const acceptedSystemPrompt = acpAcceptedSystemPrompt(launch, initialized, agentName)
   options.adoptInitialize(initialized)
   const meta = await spec.resolveSessionMeta?.({ initialized, cwd, env, signal: input.signal })
   assertStarting()
@@ -115,6 +118,7 @@ export async function initializeAcpStructuredSession(
           antigravityChatAuth: launch.antigravityChatAuth
         })
   const setup = {
+    ...(acceptedSystemPrompt ? { systemPrompt: acceptedSystemPrompt } : {}),
     authMethodId,
     ...(spec.authMethodBeforeSession ? { authenticateBeforeSession: true } : {}),
     authMethodUnavailableMessage: spec.authMethodUnavailableMessage,
