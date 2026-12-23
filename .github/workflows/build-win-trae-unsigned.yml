@@ -1,0 +1,78 @@
+name: Build Windows Trae unsigned
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-win-trae-unsigned-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_WIN_ADHOC: '1'
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      NODE_OPTIONS: --max-old-space-size=4096
+      TrackFileAccess: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v4
+        id: node
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Prepare Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - name: Set unsigned build version
+        run: node -e "const fs = require('fs'); const version = require('./package.json').version.split('-')[0]; fs.appendFileSync(process.env.GITHUB_ENV, 'ORCA_ADHOC_BUILD_VERSION=' + version + '-adhoc.trae.' + process.env.GITHUB_RUN_NUMBER + '\n')"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build workspace packages
+        run: |
+          pnpm rebuild bun
+          pnpm run build:packages
+      - uses: ./.github/actions/prepare-native-runtime
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.node.outputs.node-version }}
+          persist-native-cache: 'false'
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build application
+        run: pnpm run build:release
+      - uses: ./.github/actions/build-bun-aot-runtime-asset
+      - name: Package unsigned Windows installer
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_BUNDLED_BUN_AOT_RUNTIME: .build/bun-aot-runtime/orca-runtime-win32-x64.exe
+          ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME: '1'
+        run: |
+          pnpm run ensure:electron-runtime
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --x64 --publish never
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-trae-windows-unsigned
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
